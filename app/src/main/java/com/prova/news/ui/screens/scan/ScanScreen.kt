@@ -90,6 +90,13 @@ fun ScanScreen() {
             Text(text = "Cerca testate")
         }
 
+        Button(
+            onClick = { viewModel.ingestEnabled() },
+            enabled = !state.isLoading
+        ) {
+            Text(text = "Importa articoli RSS")
+        }
+
         if (state.isLoading) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(modifier = Modifier.size(20.dp))
@@ -99,6 +106,7 @@ fun ScanScreen() {
         }
 
         state.error?.let { Text(text = it) }
+        state.ingestCount?.let { Text(text = "Articoli importati: $it") }
 
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
             items(state.results) { item ->

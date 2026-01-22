@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.prova.news.data.remote.newsapi.NewsApiService
 import com.prova.news.data.remote.rss.RssResolver
 import com.prova.news.data.repository.RepositoryProvider
+import com.prova.news.domain.usecase.FetchRssArticlesUseCase
 import com.prova.news.domain.usecase.ScanSourcesUseCase
+import com.prova.news.data.remote.rss.RssClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +20,8 @@ class ScanViewModel(private val repositoryProvider: RepositoryProvider) : ViewMo
     data class UiState(
         val isLoading: Boolean = false,
         val error: String? = null,
-        val results: List<ScanResult> = emptyList()
+        val results: List<ScanResult> = emptyList(),
+        val ingestCount: Int? = null
     )
 
     data class ScanResult(
@@ -33,7 +36,7 @@ class ScanViewModel(private val repositoryProvider: RepositoryProvider) : ViewMo
     val uiState: StateFlow<UiState> = _uiState
 
     fun scan(apiKey: String, country: String?, language: String?, category: String?) {
-        _uiState.update { it.copy(isLoading = true, error = null) }
+        _uiState.update { it.copy(isLoading = true, error = null, ingestCount = null) }
         viewModelScope.launch {
             try {
                 val useCase = ScanSourcesUseCase(
@@ -67,6 +70,25 @@ class ScanViewModel(private val repositoryProvider: RepositoryProvider) : ViewMo
                         }
                 }
                 _uiState.update { it.copy(isLoading = false, results = results) }
+            } catch (ex: Exception) {
+                _uiState.update { it.copy(isLoading = false, error = ex.message ?: "Errore") }
+            }
+        }
+    }
+
+    fun ingestEnabled() {
+        _uiState.update { it.copy(isLoading = true, error = null, ingestCount = null) }
+        viewModelScope.launch {
+            try {
+                val useCase = FetchRssArticlesUseCase(
+                    rssClient = RssClient(),
+                    articleRepository = repositoryProvider.articles,
+                    sourceRepository = repositoryProvider.sources
+                )
+                val inserted = withContext(Dispatchers.IO) {
+                    useCase.executeEnabledSources()
+                }
+                _uiState.update { it.copy(isLoading = false, ingestCount = inserted) }
             } catch (ex: Exception) {
                 _uiState.update { it.copy(isLoading = false, error = ex.message ?: "Errore") }
             }
